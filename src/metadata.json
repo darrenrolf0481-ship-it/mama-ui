@@ -1,0 +1,5 @@
+{
+  "name": "Nexus Platform // ADHD Sage",
+  "description": "UI shell for a local-first AI companion app. No memories, keys, or backend secrets included.",
+  "requestFramePermissions": []
+}
