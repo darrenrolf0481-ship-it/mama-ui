@@ -12,6 +12,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@google/genai": "^1.17.0",
     "@tailwindcss/vite": "^4.1.11",
     "@vitejs/plugin-react": "^6.0.2",
     "autoprefixer": "^10.4.21",

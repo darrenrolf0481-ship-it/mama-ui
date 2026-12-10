@@ -170,3 +170,20 @@ Store all Discord settings in `EncryptedSharedPreferences` only (masked token, c
 - Update `README.md` with the 3 new permissions and keep "What this app cannot do" accurate.
 - At the end of your reply, list every file changed, permissions added/removed, dependencies added/removed, and anything touching security, network, storage, or logging.
 ```
+
+---
+
+## 6. Follow-Up Fix: Bounded SAF Backup Import (v5.1)
+
+Paste this into Google AI Studio **on top of v5**:
+
+```text
+Fix an unbounded file read in `SafBackupManager.readBundleFromDocument` (keep the diff minimal; do not change permissions, dependencies, or any other feature):
+
+1. Enforce a hard streaming byte limit (`MAX_IMPORT_BYTES = 10 * 1024 * 1024`, 10 MB) while reading the `InputStream` in 8 KB chunks into a `ByteArrayOutputStream` (also pre-check `DocumentFile.length()` if > 0).
+2. Stop reading immediately if the byte count exceeds `MAX_IMPORT_BYTES` and return a clear `Result.failure` message ("Backup file exceeds maximum allowed size (10 MB).") — do NOT let the generic `catch` block swallow that message into "SAF import failed.".
+3. Extract a small pure JVM helper (e.g. `readStreamBounded(stream: InputStream, maxBytes: Int): String`) and add unit tests in `BackupSerializerTest` (or `SafBackupManagerTest`) verifying:
+   - a stream within the limit decodes cleanly as UTF-8, and
+   - a stream exceeding the limit fails immediately with the clear size-limit error without reading past `maxBytes + 1`.
+4. List every file changed at the end of your reply.
+```
