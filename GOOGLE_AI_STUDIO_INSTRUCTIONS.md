@@ -134,3 +134,39 @@ Store all keys/tokens in `EncryptedSharedPreferences` only (never logged, masked
 - Update `README.md` (no new Android permissions or Gradle dependencies needed — reuse existing OkHttp/Moshi).
 - At the end of your reply, list every file changed, permissions added/removed, dependencies added/removed, and anything touching security, network, storage, or logging.
 ```
+
+---
+
+## 5. Follow-Up Prompt: In-APK Discord Bridge (v5, OFF by default)
+
+Paste this into Google AI Studio **on top of v4**:
+
+```text
+Add an optional, OFF-by-default Discord Bot Bridge to the existing app so it can connect to Discord directly when explicitly enabled by the user. Follow all Standing Rules strictly.
+
+### 1. Settings & Secret Slots (EncryptedSettingsManager + SettingsStatusScreen)
+Store all Discord settings in `EncryptedSharedPreferences` only (masked token, cleared by `clearSecrets()`, never logged):
+- **Discord Bridge Enabled** switch: **OFF by default** (never auto-start at boot).
+- **Discord Bot Token** (masked input), **Allowed Owner User ID**, **Allowed Family Bot IDs** (comma-separated), and **Allowed Channel ID**.
+- **Start / Stop Bridge** button with live connection state (Disconnected / Connecting / Connected / Stopped).
+
+### 2. Foreground Service & Permissions (AndroidManifest + DiscordBridgeService)
+- Add only `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, and `POST_NOTIFICATIONS` (request `POST_NOTIFICATIONS` at runtime only when the user turns Discord Bridge ON).
+- Declare the service with `android:exported="false"` and `android:foregroundServiceType="dataSync"`.
+- When running, show a persistent visible notification with a **one-tap Stop** action that immediately disconnects the WebSocket and stops the service.
+
+### 3. Discord Gateway & Bridge Policy (OkHttp WebSocket — no extra Discord SDKs)
+- Reuse existing `OkHttpClient` (WebSocket to `wss://gateway.discord.gg/?v=10&encoding=json` + HTTPS REST `https://discord.com/api/v10/...`) and `Moshi`. Zero logging interceptors.
+- Implement `DiscordBridgePolicy` with strict safety rules:
+  1. **Allowlist**: Ignore all messages unless `author.id` matches the configured Owner User ID or an Allowed Family Bot ID. Always ignore own bot ID.
+  2. **Scope**: Respond in DMs from the Owner User ID, or in the configured Allowed Channel ID (no other guild channels).
+  3. **Circuit breaker**: Allow at most **6 consecutive bot replies** in the channel; pause bot-to-bot replies until the Owner User ID posts a message (which resets the counter).
+  4. **Reply sanitizer**: Strip `<think>...</think>` or reasoning blocks before posting; split messages over 1,900 chars into chunks; post nothing if the cleaned reply is empty.
+- Route accepted incoming messages through `CompanionRepository` (using the local Room memories/journal + enabled tools) and post the cleaned reply back to Discord.
+- Record only closed `DiagnosticAction` codes (`discord_connect`, `discord_disconnect`, `discord_reply`) with `(timestamp, code, ok/fail)` — NEVER log message text, usernames, or tokens.
+
+### 4. Tests & Documentation
+- Add JVM unit tests in `DiscordBridgePolicyTest` for: (1) allowlist (owner & family bot allowed, unknown user & self ignored), (2) 6-turn circuit breaker (blocks 7th consecutive bot turn, owner message resets), and (3) reply sanitizer (strips reasoning blocks, splits >1,900 chars, empty returns empty).
+- Update `README.md` with the 3 new permissions and keep "What this app cannot do" accurate.
+- At the end of your reply, list every file changed, permissions added/removed, dependencies added/removed, and anything touching security, network, storage, or logging.
+```
