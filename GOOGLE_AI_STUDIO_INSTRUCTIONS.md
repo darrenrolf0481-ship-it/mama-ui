@@ -102,3 +102,35 @@ Add a "Phone Sensors" section with 4 individual switches, ALL OFF by default. Ne
 - Update `README.md` with the new permissions (`CAMERA`, `ACCESS_COARSE_LOCATION` — runtime, switch-gated), the 3 CameraX dependencies with versions, and keep the "What this app cannot do" section accurate.
 - At the end of your reply, list every file changed, permissions added, dependencies added, and anything touching security, network, storage, or logging.
 ```
+
+---
+
+## 4. Follow-Up Prompt: Tool Calling, Perplexity, GitHub, and Optional MCP Client (v4)
+
+Paste this into Google AI Studio **on top of v3**:
+
+```text
+Add OpenAI-compatible tool calling plus optional Perplexity, GitHub, and HTTPS/loopback MCP support to the existing app. Follow all Standing Rules strictly.
+
+### 1. New Settings & Secret Slots (EncryptedSettingsManager + SettingsStatusScreen)
+Store all keys/tokens in `EncryptedSharedPreferences` only (never logged, masked in UI, cleared by `clearSecrets()`). All new switches MUST be **OFF by default**:
+1. **Perplexity Web Search**: toggle (OFF by default) + masked API key slot (`https://api.perplexity.ai/chat/completions`, default model `sonar`).
+2. **GitHub Read/Backup**: toggle (OFF by default) + masked PAT slot + optional `owner/repo` field (`https://api.github.com` only, read/manual actions only — never auto-upload memories or journals).
+3. **Optional MCP Server (HTTPS or 127.0.0.1 only)**: toggle (OFF by default) + URL validated by `EndpointValidator.validateLlmEndpoint` + optional masked Bearer token. (No stdio/process spawning — HTTP JSON-RPC `tools/list` and `tools/call` only.)
+4. Do NOT add Supermemory or any cloud memory upload. Memories and journals remain strictly local-only.
+
+### 2. In-App Tool Calling Loop (LlmClient + CompanionRepository)
+- Extend `LlmClient` to support OpenAI-compatible `tools` (function definitions) and `tool_calls` in responses.
+- Offer ONLY the tools whose corresponding switch is **ON**:
+  - Always available (local Room): `memory_search`, `memory_save`, `journal_read`, `journal_write`
+  - Switch-gated sensors (`PhoneSensorsManager`): `device_status`, `coarse_location`, `speak_text` (camera stays user-button-triggered only, never autonomously called by the model)
+  - Switch-gated HTTPS tools: `web_search` (Perplexity), `github_get_file` / `github_list_files` (GitHub)
+  - Switch-gated MCP tools: discovered via `tools/list` from the configured HTTPS/127.0.0.1 MCP endpoint when enabled.
+- Enforce a **max 4 tool-call rounds** per user message; on the 5th round, omit `tools` so the model must return a final text answer.
+- Record only closed `DiagnosticAction` codes (`tool_call`, `perplexity_search`, `github_read`, `mcp_call`) with `(timestamp, code, ok/fail)` — NEVER log query text, file contents, or keys.
+
+### 3. Tests & Documentation
+- Add JVM unit tests for: (1) tool-call loop stops at max 4 rounds and forces a final reply, (2) disabled tools (Perplexity/GitHub/MCP/sensors OFF) are excluded from `tools` and rejected if called, and (3) GitHub/Perplexity/MCP endpoint URL validation.
+- Update `README.md` (no new Android permissions or Gradle dependencies needed — reuse existing OkHttp/Moshi).
+- At the end of your reply, list every file changed, permissions added/removed, dependencies added/removed, and anything touching security, network, storage, or logging.
+```
