@@ -74,3 +74,31 @@ Build a native Android app in Kotlin + Jetpack Compose (Gradle Kotlin DSL, minSd
 - Add unit tests for: (1) SAF JSON export/import round-trip preserving counts, (2) URL validation (HTTPS-only or 127.0.0.1 loopback), and (3) diagnostic log redaction.
 - Include a `README.md` with build steps, permissions table, dependency list with versions, and a "What this app cannot do" section.
 ```
+
+---
+
+## 3. Follow-Up Prompt: Add In-App Phone Sensors (v2)
+
+Paste this into Google AI Studio **on top of the existing project** to replace the external `127.0.0.1:8765` loopback ping with direct in-app phone sensors:
+
+```text
+Add direct in-app Phone Sensors to the existing app, replacing the external `127.0.0.1:8765` loopback bridge ping in Settings. Follow all Standing Rules strictly.
+
+### Sensor Switches (Settings & Status Screen)
+Add a "Phone Sensors" section with 4 individual switches, ALL OFF by default. Never request a runtime permission until its switch is turned ON:
+1. **Device Status**: reads battery percent/charging (`BatteryManager`), ambient light, orientation, and air pressure if present (`SensorManager`: register, read once, unregister immediately). No runtime permission needed.
+2. **Coarse Location**: requests `ACCESS_COARSE_LOCATION` only (never `ACCESS_FINE_LOCATION` or background location). Reads ONE fix from `LocationManager` (network/coarse provider) with a 10 s timeout, rounds latitude and longitude to **2 decimal places** (~1 km), and never stores or logs coordinates.
+3. **Speech (Text-to-Speech)**: speaks 1 to 400 characters using Android `TextToSpeech`, then shuts down/releases the engine.
+4. **Camera Snapshot**: requests `CAMERA` only when switched ON. Uses CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`) to capture ONE still (back camera by default, front only if explicitly asked), downscales to max 1024 px on the long side, and keeps it **in memory only** (never written to gallery or storage; delete any temp file in a `finally` block).
+
+### Gating & Safety Rules
+- **Explicit ask only**: Sensors run ONLY when their switch is ON and the user explicitly triggers them (e.g., via explicit tool button or explicit request in the current user prompt). Never run sensors in the background, on a timer, or automatically at launch.
+- **No extra permissions or Play Services**: Do NOT add `play-services-location`, `accompanist-permissions`, `ACCESS_FINE_LOCATION`, `RECORD_AUDIO`, or `WRITE_EXTERNAL_STORAGE`. Use standard `ActivityResultContracts.RequestPermission()`.
+- **Diagnostic log**: Record only `(timestamp, action_code, ok/fail)` using new closed `DiagnosticAction` codes (`sensor_status`, `sensor_location`, `sensor_speak`, `sensor_camera`). NEVER log coordinates, speech text, or image data.
+- **Dependencies**: Uncomment only `androidx.camera.camera2`, `androidx.camera.core`, and `androidx.camera.lifecycle` from `gradle/libs.versions.toml`. Keep all other unused dependencies commented out.
+
+### Tests & Documentation
+- Add JVM unit tests for: (1) 2-decimal coordinate rounding, (2) TTS text length validation (reject 0 or >400 chars), and (3) switched-off sensor rejection.
+- Update `README.md` with the new permissions (`CAMERA`, `ACCESS_COARSE_LOCATION` — runtime, switch-gated), the 3 CameraX dependencies with versions, and keep the "What this app cannot do" section accurate.
+- At the end of your reply, list every file changed, permissions added, dependencies added, and anything touching security, network, storage, or logging.
+```
